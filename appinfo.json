@@ -1,0 +1,11 @@
+{
+  "id": "com.classicofilm.webos",
+  "version": "1.0.0",
+  "vendor": "ClasicoFilm",
+  "type": "web",
+  "main": "index.html",
+  "title": "ClasicoFilm",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "uiRevision": 2
+}
