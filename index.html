@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>ClasicoFilm</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header id="top-bar">
+    <div class="brand">ClasicoFilm · Cine Clásico MP4</div>
+    <div id="status-msg">Cargando catálogo...</div>
+  </header>
+
+  <main id="catalog-view">
+    <div id="movies-grid" class="grid"></div>
+  </main>
+
+  <section id="detail-view" class="detail hidden">
+    <div class="detail-card">
+      <img id="detail-poster" src="" alt="Carátula" />
+      <div class="detail-info">
+        <h1 id="detail-title"></h1>
+        <p id="detail-meta"></p>
+        <p id="detail-synopsis"></p>
+        <div id="streams-list" class="streams-list"></div>
+        <button id="btn-back" class="focusable action-btn" tabindex="0">Volver al catálogo</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="player-view" class="player hidden">
+    <video id="video-player" controls autoplay playsinline></video>
+    <div id="player-bar" class="player-bar">
+      <span id="player-title"></span>
+      <button id="btn-close-player" class="focusable action-btn" tabindex="0">Salir del vídeo</button>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
