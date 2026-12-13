@@ -1,0 +1,41 @@
+name: Build webOS IPK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Instalar herramientas LG webOS CLI
+        run: npm install -g @webos-tools/cli
+
+      - name: Preparar carpeta de la app
+        run: |
+          mkdir -p dist_src
+          cp appinfo.json index.html style.css app.js dist_src/
+          cp icon.png largeIcon.png dist_src/
+
+      - name: Empaquetar archivo .ipk
+        run: |
+          mkdir -p ipk_out
+          ares-package dist_src -o ipk_out
+
+      - name: Subir .ipk como artefacto de descarga
+        uses: actions/upload-artifact@v4
+        with:
+          name: clasicofilm-webos-ipk
+          path: ipk_out/*.ipk
