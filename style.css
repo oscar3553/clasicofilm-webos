@@ -10,7 +10,7 @@ body {
   font-family: Arial, Helvetica, sans-serif;
   overflow-x: hidden;
   width: 100vw;
-  height: 100vh;
+  min-height: 100vh;
 }
 
 .hidden {
@@ -19,65 +19,103 @@ body {
 
 #top-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 20px;
-  padding: 14px 28px;
+  gap: 12px;
+  padding: 12px 24px;
   background: #131822;
   border-bottom: 1px solid #232b3b;
 }
 
 .brand {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: bold;
   color: #f5b942;
   white-space: nowrap;
 }
 
 .search-box {
-  width: 300px;
-  padding: 8px 14px;
-  font-size: 15px;
+  width: 220px;
+  padding: 6px 10px;
+  font-size: 13px;
   border-radius: 6px;
   border: 2px solid #2e384d;
   background: #0b0e14;
   color: #ffffff;
 }
 
+.decade-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 2px solid #2a3346;
+  background: #18202e;
+  color: #d1d5db;
+  cursor: pointer;
+}
+
+.active-chip {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #60a5fa;
+}
+
 #status-msg {
-  font-size: 14px;
+  font-size: 13px;
   color: #9ca3af;
   white-space: nowrap;
 }
 
+.shelf {
+  padding: 14px 24px 10px 24px;
+}
+
+.shelf-title {
+  font-size: 16px;
+  color: #e5e7eb;
+  margin-bottom: 10px;
+}
+
 .grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 16px;
-  padding: 20px 28px 36px 28px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 12px;
+  padding-bottom: 24px;
+}
+
+.continue-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  padding-bottom: 8px;
 }
 
 .movie-card {
   background: #151b26;
-  border-radius: 8px;
+  border-radius: 7px;
   overflow: hidden;
-  border: 3px solid transparent;
+  border: 2px solid transparent;
   transition: transform 0.12s ease, border-color 0.12s ease;
   cursor: pointer;
 }
 
 .movie-card img {
   width: 100%;
-  aspect-ratio: 2 / 3;
-  height: auto;
+  height: 170px;
+  max-height: 170px;
   object-fit: cover;
   display: block;
   background: #1e2636;
 }
 
 .movie-title {
-  padding: 8px 10px 2px 10px;
-  font-size: 13px;
+  padding: 6px 8px 2px 8px;
+  font-size: 12px;
   font-weight: bold;
   white-space: nowrap;
   overflow: hidden;
@@ -85,8 +123,8 @@ body {
 }
 
 .movie-year {
-  padding: 0 10px 8px 10px;
-  font-size: 12px;
+  padding: 0 8px 6px 8px;
+  font-size: 11px;
   color: #9ca3af;
 }
 
@@ -97,21 +135,20 @@ body {
 }
 
 .detail {
-  padding: 28px 40px;
+  padding: 24px 36px;
 }
 
 .detail-card {
   display: flex;
-  gap: 28px;
+  gap: 24px;
   background: #141923;
-  padding: 24px;
+  padding: 22px;
   border-radius: 12px;
 }
 
 .detail-card img {
-  width: 220px;
-  aspect-ratio: 2 / 3;
-  height: auto;
+  width: 200px;
+  height: 290px;
   object-fit: cover;
   border-radius: 8px;
   flex-shrink: 0;
@@ -122,33 +159,33 @@ body {
 }
 
 .detail-info h1 {
-  font-size: 28px;
+  font-size: 26px;
   margin-bottom: 8px;
 }
 
 #detail-meta {
   color: #f5b942;
-  font-size: 16px;
-  margin-bottom: 14px;
+  font-size: 15px;
+  margin-bottom: 12px;
 }
 
 #detail-synopsis {
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.45;
   color: #d1d5db;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 
 .streams-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
 .action-btn {
-  padding: 11px 18px;
-  font-size: 15px;
+  padding: 10px 16px;
+  font-size: 14px;
   border-radius: 7px;
   border: 2px solid transparent;
   background: #2563eb;
@@ -188,7 +225,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(11, 14, 20, 0.85);
+  gap: 16px;
+  background: rgba(11, 14, 20, 0.88);
   padding: 10px 18px;
   border-radius: 8px;
   opacity: 1;
@@ -201,7 +239,23 @@ body {
   pointer-events: none;
 }
 
+.player-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 #player-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: bold;
+}
+
+.player-hint {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.player-actions {
+  display: flex;
+  gap: 10px;
 }
