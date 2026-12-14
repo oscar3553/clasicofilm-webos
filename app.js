@@ -1,11 +1,13 @@
 const RAW_BASE = "https://raw.githubusercontent.com/oscar3553/clasicofilm-stremio/main/addon";
 const CATALOG_URL = `${RAW_BASE}/catalog/movie/classicofilm-mp4.json`;
+const GRID_COLS = 7;
 
 const catalogView = document.getElementById("catalog-view");
 const detailView = document.getElementById("detail-view");
 const playerView = document.getElementById("player-view");
 const moviesGrid = document.getElementById("movies-grid");
 const statusMsg = document.getElementById("status-msg");
+const searchInput = document.getElementById("search-input");
 
 const detailPoster = document.getElementById("detail-poster");
 const detailTitle = document.getElementById("detail-title");
@@ -16,11 +18,14 @@ const btnBack = document.getElementById("btn-back");
 
 const videoPlayer = document.getElementById("video-player");
 const playerTitle = document.getElementById("player-title");
+const playerBar = document.getElementById("player-bar");
 const btnClosePlayer = document.getElementById("btn-close-player");
 
-let movies = [];
+let allMovies = [];
+let filteredMovies = [];
 let currentView = "catalog"; // "catalog" | "detail" | "player"
 let focusIndex = 0;
+let hudTimer = null;
 
 function setFocus(elements, index) {
   if (!elements || elements.length === 0) return;
@@ -30,6 +35,9 @@ function setFocus(elements, index) {
   document.querySelectorAll(".focused").forEach((el) => el.classList.remove("focused"));
   const target = elements[safeIndex];
   target.classList.add("focused");
+  if (target.tagName === "INPUT") {
+    target.focus();
+  }
   target.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -46,31 +54,47 @@ function getFocusableInCurrentView() {
   return [];
 }
 
+function showPlayerHudTemporarily() {
+  playerBar.classList.remove("hud-hidden");
+  clearTimeout(hudTimer);
+  hudTimer = setTimeout(() => {
+    if (currentView === "player") {
+      playerBar.classList.add("hud-hidden");
+    }
+  }, 3000);
+}
+
 async function loadCatalog() {
   try {
     statusMsg.textContent = "Actualizando desde GitHub...";
     const res = await fetch(`${CATALOG_URL}?t=${Date.now()}`);
     if (!res.ok) throw new Error("No se pudo cargar el catálogo");
     const data = await res.json();
-    movies = Array.isArray(data.metas) ? data.metas : [];
-    statusMsg.textContent = `${movies.length} películas disponibles`;
+    allMovies = Array.isArray(data.metas) ? data.metas : [];
+    filteredMovies = allMovies;
+    statusMsg.textContent = `${allMovies.length} películas`;
     renderCatalog();
   } catch (err) {
-    statusMsg.textContent = "Error al cargar el catálogo";
-    moviesGrid.innerHTML = `<p style="padding:20px;">No se pudo conectar con GitHub: ${err.message}</p>`;
+    statusMsg.textContent = "Error al cargar";
+    moviesGrid.innerHTML = `<p style="padding:20px;grid-column:1/-1;">No se pudo conectar con GitHub: ${err.message}</p>`;
   }
 }
 
 function renderCatalog() {
   moviesGrid.innerHTML = "";
-  movies.forEach((movie, idx) => {
+  if (filteredMovies.length === 0) {
+    moviesGrid.innerHTML = `<p style="padding:20px;grid-column:1/-1;">No hay películas que coincidan con la búsqueda.</p>`;
+    return;
+  }
+
+  filteredMovies.forEach((movie, idx) => {
     const card = document.createElement("div");
     card.className = "movie-card";
     card.dataset.index = idx;
 
     const imgSrc = movie.poster || movie.background || "";
     card.innerHTML = `
-      <img src="${imgSrc}" alt="${movie.name || "Película"}" />
+      <img src="${imgSrc}" alt="${movie.name || "Película"}" loading="lazy" />
       <div class="movie-title">${movie.name || "Sin título"}</div>
       <div class="movie-year">${movie.year || ""}</div>
     `;
@@ -82,6 +106,22 @@ function renderCatalog() {
   currentView = "catalog";
   setFocus(getFocusableInCurrentView(), 0);
 }
+
+searchInput.addEventListener("input", () => {
+  const q = searchInput.value.trim().toLowerCase();
+  if (!q) {
+    filteredMovies = allMovies;
+    statusMsg.textContent = `${allMovies.length} películas`;
+  } else {
+    filteredMovies = allMovies.filter((m) => {
+      const name = (m.name || "").toLowerCase();
+      const year = String(m.year || "");
+      return name.includes(q) || year.includes(q);
+    });
+    statusMsg.textContent = `${filteredMovies.length} resultados`;
+  }
+  renderCatalog();
+});
 
 async function openDetail(movie) {
   currentView = "detail";
@@ -128,14 +168,17 @@ function playVideo(title, url) {
   playerView.classList.remove("hidden");
   playerTitle.textContent = title || "Reproduciendo";
 
+  videoPlayer.pause();
   videoPlayer.src = url;
   videoPlayer.load();
   videoPlayer.play().catch(() => {});
 
   setFocus(getFocusableInCurrentView(), 0);
+  showPlayerHudTemporarily();
 }
 
 function closePlayer() {
+  clearTimeout(hudTimer);
   videoPlayer.pause();
   videoPlayer.removeAttribute("src");
   videoPlayer.load();
@@ -156,11 +199,21 @@ function backToCatalog() {
 
 btnBack.addEventListener("click", backToCatalog);
 btnClosePlayer.addEventListener("click", closePlayer);
+playerView.addEventListener("mousemove", () => {
+  if (currentView === "player") showPlayerHudTemporarily();
+});
 
 document.addEventListener("keydown", (e) => {
+  if (currentView === "player") {
+    showPlayerHudTemporarily();
+  }
+
   const items = getFocusableInCurrentView();
 
   if (e.keyCode === 461 || e.key === "Backspace" || e.key === "Escape") {
+    if (document.activeElement === searchInput && e.key === "Backspace") {
+      return;
+    }
     e.preventDefault();
     if (currentView === "player") {
       closePlayer();
@@ -171,7 +224,6 @@ document.addEventListener("keydown", (e) => {
   }
 
   if (currentView === "catalog") {
-    const cols = 5;
     if (e.key === "ArrowRight") {
       e.preventDefault();
       setFocus(items, focusIndex + 1);
@@ -180,10 +232,10 @@ document.addEventListener("keydown", (e) => {
       setFocus(items, focusIndex - 1);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setFocus(items, focusIndex + cols);
+      setFocus(items, focusIndex + GRID_COLS);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setFocus(items, focusIndex - cols);
+      setFocus(items, focusIndex - GRID_COLS);
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (items[focusIndex]) items[focusIndex].click();
