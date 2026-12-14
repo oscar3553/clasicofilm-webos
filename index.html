@@ -7,7 +7,14 @@
 </head>
 <body>
   <header id="top-bar">
-    <div class="brand">ClasicoFilm · Cine Clásico MP4</div>
+    <div class="brand">ClasicoFilm</div>
+    <input
+      id="search-input"
+      type="text"
+      class="focusable search-box"
+      placeholder="Buscar película o año..."
+      autocomplete="off"
+    />
     <div id="status-msg">Cargando catálogo...</div>
   </header>
 
@@ -23,7 +30,7 @@
         <p id="detail-meta"></p>
         <p id="detail-synopsis"></p>
         <div id="streams-list" class="streams-list"></div>
-        <button id="btn-back" class="focusable action-btn" tabindex="0">Volver al catálogo</button>
+        <button id="btn-back" class="focusable action-btn secondary-btn" tabindex="0">Volver al catálogo</button>
       </div>
     </div>
   </section>
