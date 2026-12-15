@@ -1,10 +1,21 @@
 const RAW_BASE = "https://raw.githubusercontent.com/oscar3553/clasicofilm-stremio/main/addon";
 const CATALOG_URL = `${RAW_BASE}/catalog/movie/classicofilm-mp4.json`;
+const LAST_MOVIE_KEY = "clasicofilm_last_movie_id";
 
 const catalogView = document.getElementById("catalog-view");
 const detailView = document.getElementById("detail-view");
 const playerView = document.getElementById("player-view");
-const moviesGrid = document.getElementById("movies-grid");
+
+const heroBanner = document.getElementById("hero-banner");
+const heroTitle = document.getElementById("hero-title");
+const heroMeta = document.getElementById("hero-meta");
+const heroSynopsis = document.getElementById("hero-synopsis");
+const heroPoster = document.getElementById("hero-poster");
+const btnHeroOpen = document.getElementById("btn-hero-open");
+
+const continueSection = document.getElementById("continue-section");
+const continueRow = document.getElementById("continue-row");
+const moviesRow = document.getElementById("movies-row");
 const statusMsg = document.getElementById("status-msg");
 const searchInput = document.getElementById("search-input");
 
@@ -16,34 +27,95 @@ const streamsList = document.getElementById("streams-list");
 const btnBack = document.getElementById("btn-back");
 
 const videoPlayer = document.getElementById("video-player");
+const playerHud = document.getElementById("player-hud");
 const playerTitle = document.getElementById("player-title");
-const playerBar = document.getElementById("player-bar");
+const playerState = document.getElementById("player-state");
+const playerEndTime = document.getElementById("player-end-time");
+const progressFill = document.getElementById("progress-fill");
+const playerTime = document.getElementById("player-time");
+const btnRew10 = document.getElementById("btn-rew-10");
+const btnPlayPause = document.getElementById("btn-play-pause");
+const btnFwd10 = document.getElementById("btn-fwd-10");
 const btnClosePlayer = document.getElementById("btn-close-player");
 
 let allMovies = [];
 let filteredMovies = [];
+let activeHeroMovie = null;
 let currentView = "catalog"; // "catalog" | "detail" | "player"
 let focusIndex = 0;
 let hudTimer = null;
 
 function cleanDescription(text) {
   if (!text) return "Sin sinopsis disponible.";
-  return String(text)
-    .replace(/<[^>]*>/g, "")
-    .replace(/\b(height|width|frameborder|allow|allowfullscreen)=["'][^"']*["']\s*>?/gi, "")
-    .trim() || "Sin sinopsis disponible.";
+  return (
+    String(text)
+      .replace(/<[^>]*>/g, "")
+      .replace(/\b(height|width|frameborder|allow|allowfullscreen)=["'][^"']*["']\s*>?/gi, "")
+      .trim() || "Sin sinopsis disponible."
+  );
 }
 
-function getRowStep(items) {
-  if (!items || items.length < 2) return 1;
-  const firstTop = items[0].getBoundingClientRect().top;
-  let count = 1;
-  while (count < items.length) {
-    const top = items[count].getBoundingClientRect().top;
-    if (Math.abs(top - firstTop) > 20) break;
-    count++;
+function formatClockTime(totalSeconds) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "00:00";
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = Math.floor(totalSeconds % 60);
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
   }
-  return Math.max(1, count);
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function updateEndTimeEstimate() {
+  if (!Number.isFinite(videoPlayer.duration) || videoPlayer.duration <= 0) {
+    playerEndTime.textContent = "";
+    return;
+  }
+  const remainingMs = Math.max(0, (videoPlayer.duration - videoPlayer.currentTime) * 1000);
+  const endDate = new Date(Date.now() + remainingMs);
+  const hh = String(endDate.getHours()).padStart(2, "0");
+  const mm = String(endDate.getMinutes()).padStart(2, "0");
+  playerEndTime.textContent = `TERMINA A LAS ${hh}:${mm}`;
+}
+
+function updatePlayerProgress() {
+  const cur = videoPlayer.currentTime || 0;
+  const dur = Number.isFinite(videoPlayer.duration) && videoPlayer.duration > 0 ? videoPlayer.duration : 0;
+  const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+  progressFill.style.width = `${pct}%`;
+  playerTime.textContent = `${formatClockTime(cur)} / ${formatClockTime(dur)}`;
+  playerState.textContent = videoPlayer.paused ? "EN PAUSA" : "REPRODUCIENDO";
+  updateEndTimeEstimate();
+}
+
+function updateHero(movie) {
+  if (!movie) {
+    heroBanner.classList.add("hidden");
+    return;
+  }
+  activeHeroMovie = movie;
+  heroBanner.classList.remove("hidden");
+  heroTitle.textContent = movie.name || "Sin título";
+  heroMeta.textContent = movie.year ? `Año ${movie.year} · ClasicoFilm MP4` : "ClasicoFilm MP4";
+  heroSynopsis.textContent = cleanDescription(movie.description);
+  heroPoster.src = movie.poster || movie.background || "";
+}
+
+function getFocusableInCurrentView() {
+  if (currentView === "catalog") {
+    const topControls = [searchInput];
+    if (!heroBanner.classList.contains("hidden")) topControls.push(btnHeroOpen);
+    const contCards = Array.from(document.querySelectorAll("#continue-row .movie-card"));
+    const mainCards = Array.from(document.querySelectorAll("#movies-row .movie-card"));
+    return [...topControls, ...contCards, ...mainCards];
+  }
+  if (currentView === "detail") {
+    return Array.from(document.querySelectorAll("#detail-view .focusable"));
+  }
+  if (currentView === "player") {
+    return [btnRew10, btnPlayPause, btnFwd10, btnClosePlayer];
+  }
+  return [];
 }
 
 function setFocus(elements, index) {
@@ -54,33 +126,86 @@ function setFocus(elements, index) {
   document.querySelectorAll(".focused").forEach((el) => el.classList.remove("focused"));
   const target = elements[safeIndex];
   target.classList.add("focused");
+
   if (target.tagName === "INPUT") {
     target.focus();
+  } else if (document.activeElement && document.activeElement.tagName === "INPUT") {
+    document.activeElement.blur();
   }
-  target.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
 
-function getFocusableInCurrentView() {
-  if (currentView === "catalog") {
-    return Array.from(document.querySelectorAll("#movies-grid .movie-card"));
+  target.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+
+  if (target.dataset && target.dataset.movieIndex !== undefined) {
+    const m = filteredMovies[Number(target.dataset.movieIndex)];
+    if (m) updateHero(m);
   }
-  if (currentView === "detail") {
-    return Array.from(document.querySelectorAll("#detail-view .focusable"));
-  }
-  if (currentView === "player") {
-    return [btnClosePlayer];
-  }
-  return [];
 }
 
 function showPlayerHudTemporarily() {
-  playerBar.classList.remove("hud-hidden");
+  playerHud.classList.remove("hud-hidden");
+  updatePlayerProgress();
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => {
-    if (currentView === "player") {
-      playerBar.classList.add("hud-hidden");
+    if (currentView === "player" && !videoPlayer.paused) {
+      playerHud.classList.add("hud-hidden");
     }
-  }, 3000);
+  }, 3500);
+}
+
+function createMovieCard(movie, index) {
+  const card = document.createElement("div");
+  card.className = "movie-card";
+  card.dataset.movieIndex = index;
+
+  const imgSrc = movie.poster || movie.background || "";
+  card.innerHTML = `
+    <img src="${imgSrc}" alt="${movie.name || "Película"}" loading="lazy" />
+    <div class="movie-title">${movie.name || "Sin título"}</div>
+    <div class="movie-year">${movie.year || ""}</div>
+  `;
+
+  card.addEventListener("click", () => openDetail(movie));
+  card.addEventListener("mouseenter", () => updateHero(movie));
+  return card;
+}
+
+function renderContinueRow() {
+  continueRow.innerHTML = "";
+  let lastId = "";
+  try {
+    lastId = localStorage.getItem(LAST_MOVIE_KEY) || "";
+  } catch (e) {}
+
+  const idx = allMovies.findIndex((m) => m.id === lastId);
+  if (idx < 0) {
+    continueSection.classList.add("hidden");
+    return;
+  }
+
+  continueSection.classList.remove("hidden");
+  continueRow.appendChild(createMovieCard(allMovies[idx], idx));
+}
+
+function renderCatalog() {
+  renderContinueRow();
+  moviesRow.innerHTML = "";
+
+  if (filteredMovies.length === 0) {
+    updateHero(null);
+    moviesRow.innerHTML = `<p style="padding:12px;">No hay películas que coincidan con la búsqueda.</p>`;
+    return;
+  }
+
+  updateHero(filteredMovies[0]);
+
+  filteredMovies.forEach((movie, idx) => {
+    moviesRow.appendChild(createMovieCard(movie, idx));
+  });
+
+  currentView = "catalog";
+  const items = getFocusableInCurrentView();
+  const firstMovieIdx = items.findIndex((el) => el.classList.contains("movie-card"));
+  setFocus(items, firstMovieIdx >= 0 ? firstMovieIdx : 0);
 }
 
 async function loadCatalog() {
@@ -95,35 +220,8 @@ async function loadCatalog() {
     renderCatalog();
   } catch (err) {
     statusMsg.textContent = "Error al cargar";
-    moviesGrid.innerHTML = `<p style="padding:20px;">No se pudo conectar con GitHub: ${err.message}</p>`;
+    moviesRow.innerHTML = `<p style="padding:12px;">No se pudo conectar con GitHub: ${err.message}</p>`;
   }
-}
-
-function renderCatalog() {
-  moviesGrid.innerHTML = "";
-  if (filteredMovies.length === 0) {
-    moviesGrid.innerHTML = `<p style="padding:20px;">No hay películas que coincidan con la búsqueda.</p>`;
-    return;
-  }
-
-  filteredMovies.forEach((movie, idx) => {
-    const card = document.createElement("div");
-    card.className = "movie-card";
-    card.dataset.index = idx;
-
-    const imgSrc = movie.poster || movie.background || "";
-    card.innerHTML = `
-      <img src="${imgSrc}" alt="${movie.name || "Película"}" loading="lazy" />
-      <div class="movie-title">${movie.name || "Sin título"}</div>
-      <div class="movie-year">${movie.year || ""}</div>
-    `;
-
-    card.addEventListener("click", () => openDetail(movie));
-    moviesGrid.appendChild(card);
-  });
-
-  currentView = "catalog";
-  setFocus(getFocusableInCurrentView(), 0);
 }
 
 searchInput.addEventListener("input", () => {
@@ -142,7 +240,12 @@ searchInput.addEventListener("input", () => {
   renderCatalog();
 });
 
+btnHeroOpen.addEventListener("click", () => {
+  if (activeHeroMovie) openDetail(activeHeroMovie);
+});
+
 async function openDetail(movie) {
+  if (!movie) return;
   currentView = "detail";
   catalogView.classList.add("hidden");
   playerView.classList.add("hidden");
@@ -170,7 +273,7 @@ async function openDetail(movie) {
         const btn = document.createElement("button");
         btn.className = "focusable action-btn";
         btn.textContent = `▶ ${s.title || s.name || "Ver en MP4"}`;
-        btn.addEventListener("click", () => playVideo(movie.name, s.url));
+        btn.addEventListener("click", () => playVideo(movie, s.url));
         streamsList.appendChild(btn);
       });
     }
@@ -181,18 +284,44 @@ async function openDetail(movie) {
   setFocus(getFocusableInCurrentView(), 0);
 }
 
-function playVideo(title, url) {
+function playVideo(movie, url) {
+  try {
+    if (movie && movie.id) {
+      localStorage.setItem(LAST_MOVIE_KEY, movie.id);
+    }
+  } catch (e) {}
+
   currentView = "player";
   detailView.classList.add("hidden");
   playerView.classList.remove("hidden");
-  playerTitle.textContent = title || "Reproduciendo";
+  playerTitle.textContent = (movie && movie.name) || "Reproduciendo";
+  playerState.textContent = "CARGANDO...";
 
   videoPlayer.pause();
   videoPlayer.src = url;
   videoPlayer.load();
   videoPlayer.play().catch(() => {});
 
-  setFocus(getFocusableInCurrentView(), 0);
+  setFocus(getFocusableInCurrentView(), 1);
+  showPlayerHudTemporarily();
+}
+
+function togglePlayPause() {
+  if (videoPlayer.paused) {
+    videoPlayer.play().catch(() => {});
+  } else {
+    videoPlayer.pause();
+  }
+  showPlayerHudTemporarily();
+}
+
+function seekBy(seconds) {
+  const dur = videoPlayer.duration;
+  if (!Number.isFinite(dur) || dur <= 0) {
+    videoPlayer.currentTime = Math.max(0, (videoPlayer.currentTime || 0) + seconds);
+  } else {
+    videoPlayer.currentTime = Math.max(0, Math.min(dur, (videoPlayer.currentTime || 0) + seconds));
+  }
   showPlayerHudTemporarily();
 }
 
@@ -213,20 +342,32 @@ function backToCatalog() {
   detailView.classList.add("hidden");
   playerView.classList.add("hidden");
   catalogView.classList.remove("hidden");
-  setFocus(getFocusableInCurrentView(), focusIndex);
+  renderContinueRow();
+  const items = getFocusableInCurrentView();
+  const firstMovieIdx = items.findIndex((el) => el.classList.contains("movie-card"));
+  setFocus(items, firstMovieIdx >= 0 ? firstMovieIdx : 0);
 }
 
-btnBack.addEventListener("click", backToCatalog);
+btnRew10.addEventListener("click", () => seekBy(-10));
+btnPlayPause.addEventListener("click", togglePlayPause);
+btnFwd10.addEventListener("click", () => seekBy(10));
 btnClosePlayer.addEventListener("click", closePlayer);
+btnBack.addEventListener("click", backToCatalog);
+
+videoPlayer.addEventListener("timeupdate", updatePlayerProgress);
+videoPlayer.addEventListener("play", () => {
+  showPlayerHudTemporarily();
+});
+videoPlayer.addEventListener("pause", () => {
+  playerHud.classList.remove("hud-hidden");
+  updatePlayerProgress();
+});
+
 playerView.addEventListener("mousemove", () => {
   if (currentView === "player") showPlayerHudTemporarily();
 });
 
 document.addEventListener("keydown", (e) => {
-  if (currentView === "player") {
-    showPlayerHudTemporarily();
-  }
-
   const items = getFocusableInCurrentView();
 
   if (e.keyCode === 461 || e.key === "Backspace" || e.key === "Escape") {
@@ -242,8 +383,66 @@ document.addEventListener("keydown", (e) => {
     return;
   }
 
+  if (currentView === "player") {
+    showPlayerHudTemporarily();
+
+    if (e.key === "MediaPlayPause") {
+      e.preventDefault();
+      togglePlayPause();
+      return;
+    }
+    if (e.key === "MediaPlay") {
+      e.preventDefault();
+      videoPlayer.play().catch(() => {});
+      return;
+    }
+    if (e.key === "MediaPause") {
+      e.preventDefault();
+      videoPlayer.pause();
+      return;
+    }
+    if (e.key === "MediaFastForward") {
+      e.preventDefault();
+      seekBy(10);
+      return;
+    }
+    if (e.key === "MediaRewind") {
+      e.preventDefault();
+      seekBy(-10);
+      return;
+    }
+
+    if (e.key === "ArrowRight") {
+      e.preventDefault();
+      if (playerHud.classList.contains("hud-hidden")) {
+        seekBy(10);
+      } else {
+        setFocus(items, focusIndex + 1);
+      }
+      return;
+    }
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      if (playerHud.classList.contains("hud-hidden")) {
+        seekBy(-10);
+      } else {
+        setFocus(items, focusIndex - 1);
+      }
+      return;
+    }
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (items[focusIndex]) {
+        items[focusIndex].click();
+      } else {
+        togglePlayPause();
+      }
+      return;
+    }
+    return;
+  }
+
   if (currentView === "catalog") {
-    const rowStep = getRowStep(items);
     if (e.key === "ArrowRight") {
       e.preventDefault();
       setFocus(items, focusIndex + 1);
@@ -252,25 +451,26 @@ document.addEventListener("keydown", (e) => {
       setFocus(items, focusIndex - 1);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setFocus(items, focusIndex + rowStep);
+      setFocus(items, focusIndex + 6);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setFocus(items, focusIndex - rowStep);
+      setFocus(items, focusIndex - 6);
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (items[focusIndex]) items[focusIndex].click();
     }
-  } else {
-    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-      e.preventDefault();
-      setFocus(items, focusIndex + 1);
-    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-      e.preventDefault();
-      setFocus(items, focusIndex - 1);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (items[focusIndex]) items[focusIndex].click();
-    }
+    return;
+  }
+
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+    e.preventDefault();
+    setFocus(items, focusIndex + 1);
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    e.preventDefault();
+    setFocus(items, focusIndex - 1);
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (items[focusIndex]) items[focusIndex].click();
   }
 });
 
