@@ -7,7 +7,10 @@
 </head>
 <body>
   <header id="top-bar">
-    <div class="brand">ClasicoFilm</div>
+    <div class="brand-wrap">
+      <img id="brand-logo" src="largeIcon.png" onerror="this.onerror=null;this.src='icon.png';" alt="ClasicoFilm" />
+      <span class="brand">ClasicoFilm</span>
+    </div>
     <input
       id="search-input"
       type="text"
@@ -19,27 +22,12 @@
   </header>
 
   <main id="catalog-view">
-    <section id="hero-banner" class="hero hidden">
-      <div class="hero-content">
-        <h1 id="hero-title" class="hero-title"></h1>
-        <div id="hero-meta" class="hero-meta"></div>
-        <p id="hero-synopsis" class="hero-synopsis"></p>
-        <div class="hero-actions">
-          <button id="btn-hero-open" class="focusable action-btn">Ver ficha / enlaces</button>
-        </div>
-      </div>
-      <img id="hero-poster" class="hero-poster" src="" alt="" />
-    </section>
-
-    <section id="continue-section" class="row-section hidden">
-      <h2 class="row-title">Continuar viendo</h2>
-      <div id="continue-row" class="movie-row"></div>
-    </section>
-
-    <section class="row-section">
-      <h2 class="row-title">ClasicoFilm MP4 · Películas</h2>
-      <div id="movies-row" class="movie-row"></div>
-    </section>
+    <div id="movies-grid" class="grid"></div>
+    <div id="pagination-bar" class="pagination-bar">
+      <button id="btn-prev-page" class="focusable page-btn">◀ Página anterior</button>
+      <span id="page-indicator" class="page-indicator">Página 1</span>
+      <button id="btn-next-page" class="focusable page-btn">Siguiente página ▶</button>
+    </div>
   </main>
 
   <section id="detail-view" class="detail hidden">
@@ -60,13 +48,15 @@
 
     <div id="player-hud" class="player-hud">
       <div class="hud-top">
-        <div>
+        <div class="hud-title-box">
           <div id="player-title" class="player-title"></div>
           <div id="player-state" class="player-state">Reproduciendo</div>
         </div>
-        <div class="hud-right">
-          <span id="player-end-time" class="player-end-time"></span>
-          <button id="btn-close-player" class="focusable action-btn">Salir del vídeo</button>
+        <div class="hud-controls">
+          <button id="btn-rew-10" class="focusable hud-btn">-10s</button>
+          <button id="btn-play-pause" class="focusable hud-btn primary-hud-btn">Pausa</button>
+          <button id="btn-fwd-10" class="focusable hud-btn">+10s</button>
+          <button id="btn-stop-player" class="focusable hud-btn stop-hud-btn">Stop / Salir</button>
         </div>
       </div>
 
@@ -74,14 +64,7 @@
         <div class="progress-wrap">
           <div id="progress-fill" class="progress-fill"></div>
         </div>
-        <div class="hud-controls-row">
-          <div class="hud-buttons">
-            <button id="btn-rew-10" class="focusable hud-btn">-10s</button>
-            <button id="btn-play-pause" class="focusable hud-btn primary-hud-btn">Pausa / Play</button>
-            <button id="btn-fwd-10" class="focusable hud-btn">+10s</button>
-          </div>
-          <div id="player-time" class="player-time">00:00 / 00:00</div>
-        </div>
+        <div id="player-time" class="player-time">00:00 / 00:00</div>
       </div>
     </div>
   </section>
