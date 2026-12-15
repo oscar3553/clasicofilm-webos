@@ -1,6 +1,5 @@
 const RAW_BASE = "https://raw.githubusercontent.com/oscar3553/clasicofilm-stremio/main/addon";
 const CATALOG_URL = `${RAW_BASE}/catalog/movie/classicofilm-mp4.json`;
-const GRID_COLS = 7;
 
 const catalogView = document.getElementById("catalog-view");
 const detailView = document.getElementById("detail-view");
@@ -26,6 +25,26 @@ let filteredMovies = [];
 let currentView = "catalog"; // "catalog" | "detail" | "player"
 let focusIndex = 0;
 let hudTimer = null;
+
+function cleanDescription(text) {
+  if (!text) return "Sin sinopsis disponible.";
+  return String(text)
+    .replace(/<[^>]*>/g, "")
+    .replace(/\b(height|width|frameborder|allow|allowfullscreen)=["'][^"']*["']\s*>?/gi, "")
+    .trim() || "Sin sinopsis disponible.";
+}
+
+function getRowStep(items) {
+  if (!items || items.length < 2) return 1;
+  const firstTop = items[0].getBoundingClientRect().top;
+  let count = 1;
+  while (count < items.length) {
+    const top = items[count].getBoundingClientRect().top;
+    if (Math.abs(top - firstTop) > 20) break;
+    count++;
+  }
+  return Math.max(1, count);
+}
 
 function setFocus(elements, index) {
   if (!elements || elements.length === 0) return;
@@ -76,14 +95,14 @@ async function loadCatalog() {
     renderCatalog();
   } catch (err) {
     statusMsg.textContent = "Error al cargar";
-    moviesGrid.innerHTML = `<p style="padding:20px;grid-column:1/-1;">No se pudo conectar con GitHub: ${err.message}</p>`;
+    moviesGrid.innerHTML = `<p style="padding:20px;">No se pudo conectar con GitHub: ${err.message}</p>`;
   }
 }
 
 function renderCatalog() {
   moviesGrid.innerHTML = "";
   if (filteredMovies.length === 0) {
-    moviesGrid.innerHTML = `<p style="padding:20px;grid-column:1/-1;">No hay películas que coincidan con la búsqueda.</p>`;
+    moviesGrid.innerHTML = `<p style="padding:20px;">No hay películas que coincidan con la búsqueda.</p>`;
     return;
   }
 
@@ -132,7 +151,7 @@ async function openDetail(movie) {
   detailPoster.src = movie.poster || movie.background || "";
   detailTitle.textContent = movie.name || "Sin título";
   detailMeta.textContent = movie.year ? `Año: ${movie.year}` : "";
-  detailSynopsis.textContent = movie.description || "Sin sinopsis disponible.";
+  detailSynopsis.textContent = cleanDescription(movie.description);
   streamsList.innerHTML = `<span>Buscando enlaces MP4...</span>`;
 
   try {
@@ -224,6 +243,7 @@ document.addEventListener("keydown", (e) => {
   }
 
   if (currentView === "catalog") {
+    const rowStep = getRowStep(items);
     if (e.key === "ArrowRight") {
       e.preventDefault();
       setFocus(items, focusIndex + 1);
@@ -232,10 +252,10 @@ document.addEventListener("keydown", (e) => {
       setFocus(items, focusIndex - 1);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
-      setFocus(items, focusIndex + GRID_COLS);
+      setFocus(items, focusIndex + rowStep);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setFocus(items, focusIndex - GRID_COLS);
+      setFocus(items, focusIndex - rowStep);
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (items[focusIndex]) items[focusIndex].click();
