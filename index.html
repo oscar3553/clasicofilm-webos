@@ -12,30 +12,14 @@
       id="search-input"
       type="text"
       class="focusable search-box"
-      placeholder="Buscar título o año..."
+      placeholder="Buscar película..."
       autocomplete="off"
     />
-    <div id="decade-filters" class="decade-filters">
-      <button class="focusable chip-btn active-chip" data-decade="all">Todas</button>
-      <button class="focusable chip-btn" data-decade="pre50">-1949</button>
-      <button class="focusable chip-btn" data-decade="50s">50s</button>
-      <button class="focusable chip-btn" data-decade="60s">60s</button>
-      <button class="focusable chip-btn" data-decade="70s">70s</button>
-      <button class="focusable chip-btn" data-decade="80plus">80s+</button>
-    </div>
     <div id="status-msg">Cargando catálogo...</div>
   </header>
 
   <main id="catalog-view">
-    <section id="continue-section" class="shelf hidden">
-      <h2 class="shelf-title">Última película reproducida</h2>
-      <div id="continue-grid" class="grid continue-grid"></div>
-    </section>
-
-    <section class="shelf">
-      <h2 id="main-shelf-title" class="shelf-title">Catálogo</h2>
-      <div id="movies-grid" class="grid"></div>
-    </section>
+    <div id="movies-grid" class="grid"></div>
   </main>
 
   <section id="detail-view" class="detail hidden">
@@ -54,14 +38,8 @@
   <section id="player-view" class="player hidden">
     <video id="video-player" controls autoplay playsinline></video>
     <div id="player-bar" class="player-bar">
-      <div class="player-meta">
-        <span id="player-title"></span>
-        <span id="player-hint" class="player-hint">◀/▶ ±10s · OK Pausa/Play · Atrás Salir</span>
-      </div>
-      <div class="player-actions">
-        <button id="btn-toggle-play" class="focusable action-btn secondary-btn" tabindex="0">Pausa / Play</button>
-        <button id="btn-close-player" class="focusable action-btn" tabindex="0">Salir del vídeo</button>
-      </div>
+      <span id="player-title"></span>
+      <button id="btn-close-player" class="focusable action-btn" tabindex="0">Salir del vídeo</button>
     </div>
   </section>
 
