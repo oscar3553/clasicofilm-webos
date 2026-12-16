@@ -41,6 +41,12 @@ let focusIndex = 0;
 let savedCatalogFocusIndex = 1;
 let hudTimer = null;
 
+function pushNavState(viewName) {
+  try {
+    window.history.pushState({ view: viewName }, "", `#${viewName}`);
+  } catch (e) {}
+}
+
 function cleanDescription(text) {
   if (!text) return "Sin sinopsis disponible.";
   return (
@@ -127,7 +133,7 @@ function renderCatalogPage(preferredFocusIndex) {
 
   moviesGrid.innerHTML = "";
   if (pageItems.length === 0) {
-    moviesGrid.innerHTML = `<p style="padding:20px;grid-column:1/-1;">No hay películas que coincidan con la búsqueda.</p>`;
+    moviesGrid.innerHTML = `<p style="padding:20px;">No hay películas que coincidan con la búsqueda.</p>`;
   } else {
     pageItems.forEach((movie) => {
       const card = document.createElement("div");
@@ -161,6 +167,7 @@ function renderCatalogPage(preferredFocusIndex) {
 }
 
 async function loadCatalog() {
+  pushNavState("catalog");
   try {
     statusMsg.textContent = "Actualizando desde GitHub...";
     const res = await fetch(`${CATALOG_URL}?t=${Date.now()}`);
@@ -173,7 +180,7 @@ async function loadCatalog() {
     renderCatalogPage(1);
   } catch (err) {
     statusMsg.textContent = "Error al cargar";
-    moviesGrid.innerHTML = `<p style="padding:20px;grid-column:1/-1;">No se pudo conectar con GitHub: ${err.message}</p>`;
+    moviesGrid.innerHTML = `<p style="padding:20px;">No se pudo conectar con GitHub: ${err.message}</p>`;
   }
 }
 
@@ -211,6 +218,7 @@ btnNextPage.addEventListener("click", () => {
 async function openDetail(movie) {
   if (!movie) return;
   currentView = "detail";
+  pushNavState("detail");
   catalogView.classList.add("hidden");
   playerView.classList.add("hidden");
   detailView.classList.remove("hidden");
@@ -251,6 +259,7 @@ async function openDetail(movie) {
 
 function playVideo(title, url) {
   currentView = "player";
+  pushNavState("player");
   detailView.classList.add("hidden");
   playerView.classList.remove("hidden");
   playerTitle.textContent = title || "Reproduciendo";
@@ -304,6 +313,25 @@ function backToCatalog() {
   setFocus(getFocusableInCurrentView(), savedCatalogFocusIndex);
 }
 
+function handleAppBack() {
+  if (currentView === "player") {
+    stopAndClosePlayer();
+    pushNavState("detail");
+    return true;
+  }
+  if (currentView === "detail") {
+    backToCatalog();
+    pushNavState("catalog");
+    return true;
+  }
+  pushNavState("catalog");
+  return false;
+}
+
+window.addEventListener("popstate", () => {
+  handleAppBack();
+});
+
 btnRew10.addEventListener("click", () => seekBy(-10));
 btnPlayPause.addEventListener("click", togglePlayPause);
 btnFwd10.addEventListener("click", () => seekBy(10));
@@ -330,6 +358,7 @@ playerView.addEventListener("click", (e) => {
 function isBackKey(e) {
   return (
     e.keyCode === 461 ||
+    e.which === 461 ||
     e.key === "GoBack" ||
     e.key === "BrowserBack" ||
     e.key === "Escape" ||
@@ -348,11 +377,7 @@ document.addEventListener(
       }
       e.preventDefault();
       e.stopPropagation();
-      if (currentView === "player") {
-        stopAndClosePlayer();
-      } else if (currentView === "detail") {
-        backToCatalog();
-      }
+      handleAppBack();
       return;
     }
 
