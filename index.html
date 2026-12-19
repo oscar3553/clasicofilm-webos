@@ -6,10 +6,18 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Barra Superior -->
   <header id="top-bar">
     <div class="brand-wrap">
       <img id="brand-logo" src="largeIcon.png" onerror="this.onerror=null;this.src='icon.png';" alt="ClasicoFilm" />
       <span class="brand">ClasicoFilm</span>
+    </div>
+
+    <div class="top-nav-links">
+      <span class="nav-link active">Inicio</span>
+      <span class="nav-link">Películas</span>
+      <span class="nav-link">Favoritos</span>
+      <span class="nav-link">Clásicos</span>
     </div>
 
     <div class="top-actions">
@@ -25,36 +33,48 @@
     </div>
   </header>
 
+  <!-- Vista de Catálogo (Estilo Netflix) -->
   <main id="catalog-view">
+    <!-- Hero Spotlight Dinámico -->
     <section id="hero-banner" class="hero-banner">
       <div id="hero-backdrop" class="hero-backdrop"></div>
       <div class="hero-scrim"></div>
       <div class="hero-content">
         <span class="hero-badge">PELÍCULA DESTACADA</span>
-        <h1 id="hero-title" class="hero-title">ClasicoFilm</h1>
-        <div id="hero-meta" class="hero-meta"></div>
-        <p id="hero-synopsis" class="hero-synopsis">Explora el catálogo clásico.</p>
+        <h1 id="hero-title" class="hero-title">Cargando...</h1>
+        <div id="hero-meta" class="hero-meta">
+          <span id="hero-year">----</span> • <span class="hero-tag">HD</span> • <span class="hero-tag">CINE CLÁSICO</span>
+        </div>
+        <p id="hero-synopsis" class="hero-synopsis">
+          Selecciona una película de la lista para ver su sinopsis y reproducir.
+        </p>
         <div class="hero-actions">
-          <button id="btn-hero-open" class="focusable hero-btn" type="button">Ver ficha y reproducir</button>
+          <button id="btn-hero-play" class="focusable hero-play-btn" type="button">▶ Ver ficha y reproducir</button>
         </div>
       </div>
     </section>
 
-    <div id="movies-grid" class="grid"></div>
+    <!-- Fila de Películas (Carrusel / Grid Horizontal) -->
+    <section class="row-section">
+      <h2 id="row-title" class="row-heading">NUESTRAS RECOMENDACIONES</h2>
+      <div id="movies-grid" class="horizontal-row"></div>
+    </section>
 
+    <!-- Barra de Paginación -->
     <div id="pagination-bar" class="pagination-bar">
       <button id="btn-prev-page" class="focusable page-btn" type="button">◀ Anterior</button>
-      <span id="page-indicator" class="page-indicator">Página 1</span>
+      <span id="page-indicator" class="page-indicator">Página 1 de --</span>
       <button id="btn-next-page" class="focusable page-btn" type="button">Siguiente ▶</button>
     </div>
   </main>
 
+  <!-- Vista Detalle / Ficha -->
   <section id="detail-view" class="detail hidden">
     <div id="detail-backdrop" class="detail-backdrop"></div>
     <div class="detail-card">
       <img id="detail-poster" src="" alt="Carátula" />
       <div class="detail-info">
-        <span class="detail-tag">FICHA</span>
+        <span class="detail-tag">FICHA DE PELÍCULA</span>
         <h1 id="detail-title"></h1>
         <p id="detail-meta"></p>
         <p id="detail-synopsis"></p>
@@ -64,6 +84,7 @@
     </div>
   </section>
 
+  <!-- Reproductor con HUD Interactivo -->
   <section id="player-view" class="player hidden">
     <video id="video-player" autoplay playsinline></video>
 
