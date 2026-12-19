@@ -1,7 +1,6 @@
 const RAW_BASE = "https://raw.githubusercontent.com/oscar3553/clasicofilm-stremio/main/addon";
 const CATALOG_URL = `${RAW_BASE}/catalog/movie/classicofilm-mp4.json`;
-const GRID_COLS = 7;
-const PAGE_SIZE = 14; // 7 columnas x 2 filas bajo el Hero
+const PAGE_SIZE = 7; // 7 carátulas horizontales por pantalla
 
 const catalogView = document.getElementById("catalog-view");
 const detailView = document.getElementById("detail-view");
@@ -9,9 +8,9 @@ const playerView = document.getElementById("player-view");
 
 const heroBackdrop = document.getElementById("hero-backdrop");
 const heroTitle = document.getElementById("hero-title");
-const heroMeta = document.getElementById("hero-meta");
+const heroYear = document.getElementById("hero-year");
 const heroSynopsis = document.getElementById("hero-synopsis");
-const btnHeroOpen = document.getElementById("btn-hero-open");
+const btnHeroPlay = document.getElementById("btn-hero-play");
 
 const moviesGrid = document.getElementById("movies-grid");
 const statusMsg = document.getElementById("status-msg");
@@ -48,7 +47,7 @@ let activeHeroMovie = null;
 let currentPage = 0;
 let currentView = "catalog"; // "catalog" | "detail" | "player"
 let focusIndex = 0;
-let savedCatalogFocusIndex = 3;
+let savedCatalogFocusIndex = 2;
 let hudTimer = null;
 let toastTimer = null;
 let isScrubbing = false;
@@ -91,7 +90,7 @@ function updateHero(movie) {
   const art = movie.background || movie.poster || "";
   heroBackdrop.style.backgroundImage = art ? `url("${art}")` : "none";
   heroTitle.textContent = movie.name || "Sin título";
-  heroMeta.textContent = movie.year ? `Año: ${movie.year}` : "";
+  heroYear.textContent = movie.year ? String(movie.year) : "Año desconocido";
   heroSynopsis.textContent = cleanDescription(movie.description);
 }
 
@@ -104,14 +103,14 @@ function exitWebOSApp() {
   try {
     window.close();
   } catch (e) {}
-  showToast("Si no se cierra sola, mantén Atrás o cierra desde el menú de webOS.");
+  showToast("Si no se cierra, pulsa Atrás o mantén pulsado en el mando.");
 }
 
 function getFocusableInCurrentView() {
   if (currentView === "catalog") {
     const cards = Array.from(document.querySelectorAll("#movies-grid .movie-card"));
     const pageBtns = [btnPrevPage, btnNextPage].filter((b) => !b.disabled);
-    return [searchInput, btnExitApp, btnHeroOpen, ...cards, ...pageBtns];
+    return [searchInput, btnExitApp, btnHeroPlay, ...cards, ...pageBtns];
   }
   if (currentView === "detail") {
     return Array.from(document.querySelectorAll("#detail-view .focusable"));
@@ -201,7 +200,7 @@ async function loadCatalog() {
     renderCatalogPage(3);
   } catch (err) {
     statusMsg.textContent = "Error";
-    showToast(`No se pudo cargar el catálogo: ${err.message}`);
+    showToast(`Error al cargar catálogo: ${err.message}`);
   }
 }
 
@@ -216,7 +215,7 @@ searchInput.addEventListener("input", () => {
 });
 
 btnExitApp.addEventListener("click", exitWebOSApp);
-btnHeroOpen.addEventListener("click", () => {
+btnHeroPlay.addEventListener("click", () => {
   if (activeHeroMovie) {
     savedCatalogFocusIndex = focusIndex;
     openDetail(activeHeroMovie);
@@ -398,6 +397,14 @@ videoPlayer.addEventListener("pause", () => {
   updatePlayerProgress();
 });
 
+// Listener para que cualquier interacción muestre los controles
+document.addEventListener("mousemove", () => {
+  if (currentView === "player") showPlayerHudTemporarily();
+});
+document.addEventListener("click", () => {
+  if (currentView === "player") showPlayerHudTemporarily();
+});
+
 function isBackKey(e) {
   return (
     e.keyCode === 461 ||
@@ -478,15 +485,11 @@ document.addEventListener(
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         if (focusIndex < firstCardIdx) setFocus(items, firstCardIdx);
-        else if (focusIndex <= lastCardIdx) {
-          const next = focusIndex + GRID_COLS;
-          setFocus(items, next <= lastCardIdx ? next : items.length - 1);
-        }
+        else if (focusIndex <= lastCardIdx) setFocus(items, items.length - 1); // Baja a paginación
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         if (focusIndex > lastCardIdx) setFocus(items, lastCardIdx);
-        else if (focusIndex >= firstCardIdx + GRID_COLS) setFocus(items, focusIndex - GRID_COLS);
-        else if (focusIndex >= firstCardIdx) setFocus(items, 2);
+        else if (focusIndex >= firstCardIdx) setFocus(items, 2); // Sube a botón Hero
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (items[focusIndex]) items[focusIndex].click();
