@@ -1,18 +1,28 @@
 const RAW_BASE = "https://raw.githubusercontent.com/oscar3553/clasicofilm-stremio/main/addon";
 const CATALOG_URL = `${RAW_BASE}/catalog/movie/classicofilm-mp4.json`;
-const PAGE_SIZE = 7; // 7 carátulas horizontales por pantalla
+const ROW_SIZE = 7;
+const PAGE_SIZE = 14; // 2 filas x 7 carátulas
+const FAV_KEY = "clasicofilm_favs_v1";
 
 const catalogView = document.getElementById("catalog-view");
 const detailView = document.getElementById("detail-view");
 const playerView = document.getElementById("player-view");
 
+const navHome = document.getElementById("nav-home");
+const navMovies = document.getElementById("nav-movies");
+const navFavorites = document.getElementById("nav-favorites");
+const navClassics = document.getElementById("nav-classics");
+
 const heroBackdrop = document.getElementById("hero-backdrop");
 const heroTitle = document.getElementById("hero-title");
+const heroSubtitle = document.getElementById("hero-subtitle");
 const heroYear = document.getElementById("hero-year");
 const heroSynopsis = document.getElementById("hero-synopsis");
 const btnHeroPlay = document.getElementById("btn-hero-play");
+const btnHeroFav = document.getElementById("btn-hero-fav");
 
-const moviesGrid = document.getElementById("movies-grid");
+const rowTop = document.getElementById("row-top");
+const rowBottom = document.getElementById("row-bottom");
 const statusMsg = document.getElementById("status-msg");
 const searchInput = document.getElementById("search-input");
 const btnExitApp = document.getElementById("btn-exit-app");
@@ -26,6 +36,7 @@ const detailTitle = document.getElementById("detail-title");
 const detailMeta = document.getElementById("detail-meta");
 const detailSynopsis = document.getElementById("detail-synopsis");
 const streamsList = document.getElementById("streams-list");
+const btnDetailFav = document.getElementById("btn-detail-fav");
 const btnBack = document.getElementById("btn-back");
 
 const videoPlayer = document.getElementById("video-player");
@@ -43,20 +54,54 @@ const toastMsg = document.getElementById("toast-msg");
 let allMovies = [];
 let filteredMovies = [];
 let currentPageMovies = [];
+let activeSection = "home"; // "home" | "movies" | "favorites" | "classics"
 let activeHeroMovie = null;
+let currentDetailMovie = null;
 let currentPage = 0;
 let currentView = "catalog"; // "catalog" | "detail" | "player"
 let focusIndex = 0;
-let savedCatalogFocusIndex = 2;
+let savedCatalogFocusIndex = 6;
 let hudTimer = null;
 let toastTimer = null;
 let isScrubbing = false;
+
+function getFavorites() {
+  try {
+    const raw = localStorage.getItem(FAV_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function toggleFavorite(movie) {
+  if (!movie || !movie.id) return;
+  const favs = getFavorites();
+  const exists = favs.includes(movie.id);
+  const next = exists ? favs.filter((id) => id !== movie.id) : [...favs, movie.id];
+  try {
+    localStorage.setItem(FAV_KEY, JSON.stringify(next));
+  } catch (e) {}
+  syncFavButtons(movie);
+  showToast(exists ? "Eliminada de Mi lista" : "Añadida a Mi lista");
+  if (activeSection === "favorites" && currentView === "catalog") {
+    applySectionFilter("favorites", 6);
+  }
+}
+
+function syncFavButtons(movie) {
+  const isFav = movie && getFavorites().includes(movie.id);
+  const label = isFav ? "✓ En mi lista" : "+ Añadir a mi lista";
+  btnHeroFav.textContent = label;
+  btnDetailFav.textContent = isFav ? "✓ En mi lista" : "+ Mi lista";
+}
 
 function showToast(msg) {
   toastMsg.textContent = msg;
   toastMsg.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastMsg.classList.add("hidden"), 2800);
+  toastTimer = setTimeout(() => toastMsg.classList.add("hidden"), 2500);
 }
 
 function pushNavState(viewName) {
@@ -90,8 +135,10 @@ function updateHero(movie) {
   const art = movie.background || movie.poster || "";
   heroBackdrop.style.backgroundImage = art ? `url("${art}")` : "none";
   heroTitle.textContent = movie.name || "Sin título";
-  heroYear.textContent = movie.year ? String(movie.year) : "Año desconocido";
+  heroSubtitle.textContent = movie.year ? `Edición clásica (${movie.year})` : "Edición clásica";
+  heroYear.textContent = movie.year ? String(movie.year) : "----";
   heroSynopsis.textContent = cleanDescription(movie.description);
+  syncFavButtons(movie);
 }
 
 function exitWebOSApp() {
@@ -103,14 +150,47 @@ function exitWebOSApp() {
   try {
     window.close();
   } catch (e) {}
-  showToast("Si no se cierra, pulsa Atrás o mantén pulsado en el mando.");
+  showToast("Mantén Atrás o cierra desde el menú de webOS.");
+}
+
+function setActiveNavTab(section) {
+  activeSection = section;
+  [
+    [navHome, "home"],
+    [navMovies, "movies"],
+    [navFavorites, "favorites"],
+    [navClassics, "classics"],
+  ].forEach(([el, key]) => el.classList.toggle("active", key === section));
+}
+
+function applySectionFilter(section, preferredFocusIndex) {
+  setActiveNavTab(section);
+  const q = searchInput.value.trim().toLowerCase();
+  const favs = getFavorites();
+
+  let base = allMovies;
+  if (section === "favorites") {
+    base = allMovies.filter((m) => favs.includes(m.id));
+  } else if (section === "classics") {
+    base = allMovies.filter((m) => Number(m.year) > 0 && Number(m.year) <= 1975);
+  }
+
+  filteredMovies = !q
+    ? base
+    : base.filter(
+        (m) => (m.name || "").toLowerCase().includes(q) || String(m.year || "").includes(q)
+      );
+
+  statusMsg.textContent = `${filteredMovies.length} películas`;
+  currentPage = 0;
+  renderCatalogPage(preferredFocusIndex);
 }
 
 function getFocusableInCurrentView() {
   if (currentView === "catalog") {
-    const cards = Array.from(document.querySelectorAll("#movies-grid .movie-card"));
+    const cards = Array.from(document.querySelectorAll("#catalog-view .movie-card"));
     const pageBtns = [btnPrevPage, btnNextPage].filter((b) => !b.disabled);
-    return [searchInput, btnExitApp, btnHeroPlay, ...cards, ...pageBtns];
+    return [navHome, navMovies, navFavorites, navClassics, searchInput, btnExitApp, ...cards, ...pageBtns];
   }
   if (currentView === "detail") {
     return Array.from(document.querySelectorAll("#detail-view .focusable"));
@@ -148,33 +228,45 @@ function getTotalPages() {
   return Math.max(1, Math.ceil(filteredMovies.length / PAGE_SIZE));
 }
 
+function buildMovieCard(movie, idx) {
+  const card = document.createElement("div");
+  card.className = "movie-card";
+  card.dataset.cardIndex = String(idx);
+  const imgSrc = movie.poster || movie.background || "";
+  card.innerHTML = `
+    <img src="${imgSrc}" alt="${movie.name || "Película"}" loading="lazy" />
+    <div class="movie-meta-line">
+      <span class="movie-title">${movie.name || "Sin título"}</span>
+      <span class="movie-year">${movie.year || ""}</span>
+    </div>
+  `;
+  card.addEventListener("click", () => {
+    savedCatalogFocusIndex = focusIndex;
+    openDetail(movie);
+  });
+  return card;
+}
+
 function renderCatalogPage(preferredFocusIndex) {
   const totalPages = getTotalPages();
   currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
   const start = currentPage * PAGE_SIZE;
   currentPageMovies = filteredMovies.slice(start, start + PAGE_SIZE);
 
-  moviesGrid.innerHTML = "";
+  rowTop.innerHTML = "";
+  rowBottom.innerHTML = "";
+
   currentPageMovies.forEach((movie, idx) => {
-    const card = document.createElement("div");
-    card.className = "movie-card";
-    card.dataset.cardIndex = String(idx);
-    const imgSrc = movie.poster || movie.background || "";
-    card.innerHTML = `
-      <img src="${imgSrc}" alt="${movie.name || "Película"}" loading="lazy" />
-      <div class="movie-info-bar">
-        <div class="movie-title">${movie.name || "Sin título"}</div>
-        <div class="movie-year">${movie.year || ""}</div>
-      </div>
-    `;
-    card.addEventListener("click", () => {
-      savedCatalogFocusIndex = focusIndex;
-      openDetail(movie);
-    });
-    moviesGrid.appendChild(card);
+    const card = buildMovieCard(movie, idx);
+    if (idx < ROW_SIZE) rowTop.appendChild(card);
+    else rowBottom.appendChild(card);
   });
 
   if (currentPageMovies[0]) updateHero(currentPageMovies[0]);
+  else {
+    heroTitle.textContent = "Sin resultados";
+    heroSynopsis.textContent = "No hay películas en esta sección o búsqueda.";
+  }
 
   pageIndicator.textContent = `Página ${currentPage + 1} de ${totalPages}`;
   btnPrevPage.disabled = currentPage === 0;
@@ -182,7 +274,8 @@ function renderCatalogPage(preferredFocusIndex) {
 
   currentView = "catalog";
   const items = getFocusableInCurrentView();
-  const fallbackIdx = currentPageMovies.length > 0 ? 3 : 0;
+  const firstCardIdx = 6;
+  const fallbackIdx = currentPageMovies.length > 0 ? firstCardIdx : 0;
   setFocus(items, typeof preferredFocusIndex === "number" ? preferredFocusIndex : fallbackIdx);
 }
 
@@ -194,26 +287,19 @@ async function loadCatalog() {
     if (!res.ok) throw new Error("Error de red");
     const data = await res.json();
     allMovies = Array.isArray(data.metas) ? data.metas : [];
-    filteredMovies = allMovies;
-    currentPage = 0;
-    statusMsg.textContent = `${allMovies.length} películas`;
-    renderCatalogPage(3);
+    applySectionFilter("home", 6);
   } catch (err) {
     statusMsg.textContent = "Error";
-    showToast(`Error al cargar catálogo: ${err.message}`);
+    showToast(`No se pudo cargar el catálogo: ${err.message}`);
   }
 }
 
-searchInput.addEventListener("input", () => {
-  const q = searchInput.value.trim().toLowerCase();
-  filteredMovies = !q
-    ? allMovies
-    : allMovies.filter((m) => (m.name || "").toLowerCase().includes(q) || String(m.year || "").includes(q));
-  statusMsg.textContent = `${filteredMovies.length} películas`;
-  currentPage = 0;
-  renderCatalogPage(0);
-});
+navHome.addEventListener("click", () => applySectionFilter("home", 0));
+navMovies.addEventListener("click", () => applySectionFilter("movies", 1));
+navFavorites.addEventListener("click", () => applySectionFilter("favorites", 2));
+navClassics.addEventListener("click", () => applySectionFilter("classics", 3));
 
+searchInput.addEventListener("input", () => applySectionFilter(activeSection, 4));
 btnExitApp.addEventListener("click", exitWebOSApp);
 btnHeroPlay.addEventListener("click", () => {
   if (activeHeroMovie) {
@@ -221,27 +307,32 @@ btnHeroPlay.addEventListener("click", () => {
     openDetail(activeHeroMovie);
   }
 });
+btnHeroFav.addEventListener("click", () => {
+  if (activeHeroMovie) toggleFavorite(activeHeroMovie);
+});
 
 btnPrevPage.addEventListener("click", () => {
   if (currentPage > 0) {
     currentPage--;
-    renderCatalogPage(3);
+    renderCatalogPage(6);
   }
 });
 
 btnNextPage.addEventListener("click", () => {
   if (currentPage < getTotalPages() - 1) {
     currentPage++;
-    renderCatalogPage(3);
+    renderCatalogPage(6);
   }
 });
 
 async function openDetail(movie) {
   if (!movie) return;
+  currentDetailMovie = movie;
   currentView = "detail";
   pushNavState("detail");
   catalogView.classList.add("hidden");
   playerView.classList.add("hidden");
+  document.body.classList.remove("in-player");
   detailView.classList.remove("hidden");
 
   const art = movie.background || movie.poster || "";
@@ -250,6 +341,7 @@ async function openDetail(movie) {
   detailTitle.textContent = movie.name || "Sin título";
   detailMeta.textContent = movie.year ? `Año: ${movie.year}` : "";
   detailSynopsis.textContent = cleanDescription(movie.description);
+  syncFavButtons(movie);
   streamsList.innerHTML = `<span>Buscando enlaces MP4...</span>`;
 
   try {
@@ -295,13 +387,15 @@ function showPlayerHudTemporarily() {
     if (currentView === "player" && !videoPlayer.paused && !isScrubbing) {
       playerHud.classList.add("hud-hidden");
     }
-  }, 4500);
+  }, 3500);
 }
 
 function playVideo(title, url) {
   currentView = "player";
   pushNavState("player");
+  document.body.classList.add("in-player");
   detailView.classList.add("hidden");
+  catalogView.classList.add("hidden");
   playerView.classList.remove("hidden");
   playerTitle.textContent = title || "Reproduciendo";
   playerState.textContent = "CARGANDO...";
@@ -333,9 +427,11 @@ function applyTimelineValue(val) {
 
 function stopAndClosePlayer() {
   clearTimeout(hudTimer);
+  playerHud.classList.add("hud-hidden");
   videoPlayer.pause();
   videoPlayer.removeAttribute("src");
   videoPlayer.load();
+  document.body.classList.remove("in-player");
   currentView = "detail";
   playerView.classList.add("hidden");
   detailView.classList.remove("hidden");
@@ -343,6 +439,7 @@ function stopAndClosePlayer() {
 }
 
 function backToCatalog() {
+  document.body.classList.remove("in-player");
   currentView = "catalog";
   detailView.classList.add("hidden");
   playerView.classList.add("hidden");
@@ -375,6 +472,9 @@ btnPlayPause.addEventListener("click", () => {
   showPlayerHudTemporarily();
 });
 btnStopPlayer.addEventListener("click", stopAndClosePlayer);
+btnDetailFav.addEventListener("click", () => {
+  if (currentDetailMovie) toggleFavorite(currentDetailMovie);
+});
 btnBack.addEventListener("click", backToCatalog);
 
 timelineRange.addEventListener("input", () => {
@@ -395,14 +495,6 @@ videoPlayer.addEventListener("play", showPlayerHudTemporarily);
 videoPlayer.addEventListener("pause", () => {
   playerHud.classList.remove("hud-hidden");
   updatePlayerProgress();
-});
-
-// Listener para que cualquier interacción muestre los controles
-document.addEventListener("mousemove", () => {
-  if (currentView === "player") showPlayerHudTemporarily();
-});
-document.addEventListener("click", () => {
-  if (currentView === "player") showPlayerHudTemporarily();
 });
 
 function isBackKey(e) {
@@ -472,8 +564,8 @@ document.addEventListener(
     }
 
     if (currentView === "catalog") {
-      const cardCount = document.querySelectorAll("#movies-grid .movie-card").length;
-      const firstCardIdx = 3;
+      const cardCount = document.querySelectorAll("#catalog-view .movie-card").length;
+      const firstCardIdx = 6;
       const lastCardIdx = firstCardIdx + cardCount - 1;
 
       if (e.key === "ArrowRight") {
@@ -485,11 +577,15 @@ document.addEventListener(
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
         if (focusIndex < firstCardIdx) setFocus(items, firstCardIdx);
-        else if (focusIndex <= lastCardIdx) setFocus(items, items.length - 1); // Baja a paginación
+        else if (focusIndex <= lastCardIdx) {
+          const next = focusIndex + ROW_SIZE;
+          setFocus(items, next <= lastCardIdx ? next : items.length - 1);
+        }
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
         if (focusIndex > lastCardIdx) setFocus(items, lastCardIdx);
-        else if (focusIndex >= firstCardIdx) setFocus(items, 2); // Sube a botón Hero
+        else if (focusIndex >= firstCardIdx + ROW_SIZE) setFocus(items, focusIndex - ROW_SIZE);
+        else if (focusIndex >= firstCardIdx) setFocus(items, 0);
       } else if (e.key === "Enter") {
         e.preventDefault();
         if (items[focusIndex]) items[focusIndex].click();
