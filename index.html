@@ -11,34 +11,55 @@
       <img id="brand-logo" src="largeIcon.png" onerror="this.onerror=null;this.src='icon.png';" alt="ClasicoFilm" />
       <span class="brand">ClasicoFilm</span>
     </div>
-    <input
-      id="search-input"
-      type="text"
-      class="focusable search-box"
-      placeholder="Buscar película o año..."
-      autocomplete="off"
-    />
-    <div id="status-msg">Cargando catálogo...</div>
+
+    <div class="top-actions">
+      <input
+        id="search-input"
+        type="text"
+        class="focusable search-box"
+        placeholder="Buscar película o año..."
+        autocomplete="off"
+      />
+      <div id="status-msg">Cargando...</div>
+      <button id="btn-exit-app" class="focusable exit-btn" type="button">Salir</button>
+    </div>
   </header>
 
   <main id="catalog-view">
+    <section id="hero-banner" class="hero-banner">
+      <div id="hero-backdrop" class="hero-backdrop"></div>
+      <div class="hero-scrim"></div>
+      <div class="hero-content">
+        <span class="hero-badge">PELÍCULA DESTACADA</span>
+        <h1 id="hero-title" class="hero-title">ClasicoFilm</h1>
+        <div id="hero-meta" class="hero-meta"></div>
+        <p id="hero-synopsis" class="hero-synopsis">Explora el catálogo clásico.</p>
+        <div class="hero-actions">
+          <button id="btn-hero-open" class="focusable hero-btn" type="button">Ver ficha y reproducir</button>
+        </div>
+      </div>
+    </section>
+
     <div id="movies-grid" class="grid"></div>
+
     <div id="pagination-bar" class="pagination-bar">
-      <button id="btn-prev-page" class="focusable page-btn">◀ Página anterior</button>
+      <button id="btn-prev-page" class="focusable page-btn" type="button">◀ Anterior</button>
       <span id="page-indicator" class="page-indicator">Página 1</span>
-      <button id="btn-next-page" class="focusable page-btn">Siguiente página ▶</button>
+      <button id="btn-next-page" class="focusable page-btn" type="button">Siguiente ▶</button>
     </div>
   </main>
 
   <section id="detail-view" class="detail hidden">
+    <div id="detail-backdrop" class="detail-backdrop"></div>
     <div class="detail-card">
       <img id="detail-poster" src="" alt="Carátula" />
       <div class="detail-info">
+        <span class="detail-tag">FICHA</span>
         <h1 id="detail-title"></h1>
         <p id="detail-meta"></p>
         <p id="detail-synopsis"></p>
         <div id="streams-list" class="streams-list"></div>
-        <button id="btn-back" class="focusable action-btn secondary-btn">Volver al catálogo</button>
+        <button id="btn-back" class="focusable action-btn secondary-btn" type="button">Volver al catálogo</button>
       </div>
     </div>
   </section>
@@ -50,24 +71,35 @@
       <div class="hud-top">
         <div class="hud-title-box">
           <div id="player-title" class="player-title"></div>
-          <div id="player-state" class="player-state">Reproduciendo</div>
+          <div id="player-state" class="player-state">REPRODUCIENDO</div>
         </div>
         <div class="hud-controls">
-          <button id="btn-rew-10" class="focusable hud-btn">-10s</button>
-          <button id="btn-play-pause" class="focusable hud-btn primary-hud-btn">❚❚ Pausa</button>
-          <button id="btn-fwd-10" class="focusable hud-btn">+10s</button>
-          <button id="btn-stop-player" class="focusable hud-btn stop-hud-btn">Volver a ficha</button>
+          <button id="btn-rew-10" class="focusable hud-btn" type="button">-10s</button>
+          <button id="btn-play-pause" class="focusable hud-btn primary-hud-btn" type="button">❚❚ Pausa</button>
+          <button id="btn-fwd-10" class="focusable hud-btn" type="button">+10s</button>
+          <button id="btn-stop-player" class="focusable hud-btn stop-hud-btn" type="button">Volver a ficha</button>
         </div>
       </div>
 
       <div class="hud-bottom">
-        <div class="progress-wrap">
-          <div id="progress-fill" class="progress-fill"></div>
+        <div class="timeline-row">
+          <input
+            id="timeline-range"
+            class="focusable timeline-range"
+            type="range"
+            min="0"
+            max="1000"
+            value="0"
+            step="1"
+            aria-label="Línea de tiempo"
+          />
+          <div id="player-time" class="player-time">00:00 / 00:00</div>
         </div>
-        <div id="player-time" class="player-time">00:00 / 00:00</div>
       </div>
     </div>
   </section>
+
+  <div id="toast-msg" class="toast hidden"></div>
 
   <script src="app.js"></script>
 </body>
